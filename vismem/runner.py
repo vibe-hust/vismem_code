@@ -1,7 +1,6 @@
 """Segment loop shared by VisMem and its memory ablations."""
 import argparse
 from dataclasses import asdict
-import fcntl
 import json
 import os
 from pathlib import Path
@@ -75,6 +74,8 @@ def bind_motion_prompt(plan,archive,opening,opening_id,segment,index,config):
 
 
 def run_session(output,source,config,api,engine_factory,tracker,*,method,settings=None,resume=False,stop_before_epoch=None,stop_after_segments=None, matched_slots=None):
+    import fcntl
+
     output=Path(output);output.mkdir(parents=True,exist_ok=True)
     if method not in ('no_inspect','uniform_matched','summary','full'):raise ValueError('Unknown authorized method')
     expected_controls={'no_inspect':('agent',True),'uniform_matched':('agent',True),'summary':('agent',True),'full':('agent',True)}

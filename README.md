@@ -9,13 +9,11 @@ VisMem addresses this problem between generation segments. It archives frames fr
 
 ## Try the memory loop on a CPU
 
-Use Linux and Python 3.12 for the commands below. The offline example needs Pillow and runs without weights or API credentials.
+In an active Python 3.10+ environment, install VisMem and run the offline example. It uses Pillow to create its own sample frames and needs no model weights or API key.
 
 ```bash
 git clone https://github.com/vibe-hust/vismem_code.git
 cd vismem_code
-python3.12 -m venv .venv
-source .venv/bin/activate
 python -m pip install -e .
 python -m vismem check --scene examples/stage.json
 python -m vismem demo --output runs/demo
@@ -36,7 +34,7 @@ The demo stops at graph construction. Use a fresh output path for each example.
 
 ## Generate the stage scene
 
-The paper configuration runs one generator per GPU. Install CUDA-enabled PyTorch and torchvision for your Linux driver. The archived generation environment used PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. Generation also needs a PyAV build with H.264 encoding and AAC audio, a GPU and host memory sufficient for the H3 models, and access to the chosen multimodal planning service.
+The paper experiments ran on Linux with one generator per GPU, PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. For generation, use CUDA-enabled PyTorch and torchvision compatible with your NVIDIA driver, a PyAV build with H.264 and AAC encoding, and enough GPU and host memory for H3. The generation runner uses POSIX file locking to protect each output directory and a Unix signal to pause between steps.
 
 **1. Install the renderer and its motion-context nodes.** From the activated environment at the repository root:
 
