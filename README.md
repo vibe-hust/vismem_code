@@ -26,23 +26,41 @@ After each segment, VisMem samples 24 frames and records observations in `STATE.
 
 ## Quick start
 
-**Try the memory loop on a CPU.** In an active Python 3.10+ environment, run:
+[Generate a video on a GPU](#generate-a-video-on-a-gpu) · [Try the memory loop on a CPU](#try-the-memory-loop-on-a-cpu)
+
+Clone the repository and install VisMem in an active Python 3.10+ environment:
 
 ```bash
 git clone https://github.com/vibe-hust/vismem_code.git
 cd vismem_code
 python -m pip install -e .
+```
+
+### Generate a video on a GPU
+
+Render the [stage scene](examples/stage.json): a stagehand moves a ladder, the camera turns into the wing, then returns. You need one visible NVIDIA GPU, the renderer and weights, and an exported `GEMINI_API_KEY` with access to Gemini 3.8 Flash. For a first run, complete [GPU setup](#gpu-setup) below. With those prerequisites in place, run:
+
+```bash
+python -m vismem generate --scene examples/stage.json \
+  --assets "${VISMEM_ASSETS:-$PWD/assets}" --policy full --output runs/stage-full
+```
+
+Open `runs/stage-full/video.mp4` for the 20-second, 1344 × 768 video at 24 fps with stereo audio. Use a fresh output directory for each run. Live planning sends observation images to the provider and incurs its usual charges.
+
+### Try the memory loop on a CPU
+
+```bash
 python -m vismem check --scene examples/stage.json
 python -m vismem demo --output runs/demo
 ```
 
-`check` builds the four generation graphs for the included stage scene. `demo` is a separate offline example. A scripted planner searches for a red marker seen before an opaque screen covered the table. It uses the same archive, tool calls and reference binding as a live run. It needs only Pillow, which the install command includes.
+`check` builds the four generation graphs for the stage scene. In the separate offline demo, a scripted planner searches for a red marker seen before an opaque screen covered the table. It uses the same archive, tool calls and reference binding as a live run. Pillow is installed with VisMem. No weights or API key are needed.
 
-Open `runs/demo/demo.json` to follow the tool calls. Then compare the two images listed in `runs/demo/segments/02/inputs.json` with their roles in `prompt.txt` in the same directory. The demo ends with a bound generation graph. To render a video, follow the steps below.
+Open `runs/demo/demo.json` to follow the tool calls. Then compare the two images listed in `runs/demo/segments/02/inputs.json` with their roles in `prompt.txt` in the same directory. The demo ends with a bound generation graph.
 
-## Generate a 20-second video
+## GPU setup
 
-The included [stage scene](examples/stage.json) follows a stagehand moving a ladder before the camera turns into the wing and back. Generation uses Pika H3 Flex and a multimodal planning service. The paper experiments ran on Linux with one generator per GPU, PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. The generation runner uses POSIX file locks and Unix signals.
+The paper experiments ran on Linux with one generator per GPU, PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. The generation runner uses POSIX file locks and Unix signals.
 
 **1. Set up the renderer.** Use CUDA-enabled PyTorch and torchvision compatible with your NVIDIA driver, enough GPU and host memory for H3, and a PyAV build with H.264 and AAC encoding. Run these commands from the repository root in your active environment:
 
@@ -64,14 +82,16 @@ python -m vismem weights --assets "$VISMEM_ASSETS"
 python -m vismem check --scene examples/stage.json --assets "$VISMEM_ASSETS"
 ```
 
-**3. Run Full VisMem.** The default planner uses Gemini 3.8 Flash through the Interactions API. Use an account with access to that model. Live planning sends observation images to the provider and incurs its usual charges. Use a fresh output directory.
+**3. Configure the planner.** The default planner uses the Gemini Interactions API. If your key is not already in the environment, enter it in Bash:
 
 ```bash
 read -rsp 'Gemini API key: ' GEMINI_API_KEY
 export GEMINI_API_KEY
-python -m vismem generate --scene examples/stage.json --assets "$VISMEM_ASSETS" \
-  --policy full --output runs/stage-full
 ```
+
+Run the [GPU generation command](#generate-a-video-on-a-gpu) from the repository root.
+
+### Generated files
 
 | Output under `runs/stage-full/` | What it contains |
 | --- | --- |
