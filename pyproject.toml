@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vismem-harness"
+version = "0.1.0"
+description = "Evidence-grounded visual memory for long video generation"
+requires-python = ">=3.10"
+dependencies = ["Pillow>=9"]
+
+[project.optional-dependencies]
+generation = ["av>=17", "numpy", "requests", "huggingface-hub"]
+evaluation = ["numpy", "torch", "torchvision", "lpips", "transformers"]
+
+[project.scripts]
+vismem = "vismem.cli:main"
+
+[tool.setuptools]
+packages = ["vismem"]
+
+[tool.setuptools.package-data]
+vismem = ["configs/*.json"]

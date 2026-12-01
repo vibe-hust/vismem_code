@@ -1,0 +1,51 @@
+{
+  "reference_scheduler_points": 7,
+  "reference_denoising_forwards": 6,
+  "reference_adapter": "models/loras/pika_h3_flex_ref2va_comfy_bf16.safetensors",
+  "reference_adapter_sha256": "e4d058fbd027377b925a0ee607b514ddd9037873fee3afa05d73b302e6f7f8e1",
+  "reference_adapter_revision": "3ff166447d5edb1406107ab8370c42000ce173e4",
+  "reference_adapter_alpha": 128,
+  "reference_adapter_scale": 1.0,
+  "reference_lora_mode": "comfy",
+  "reference_attention": "comfy-default",
+  "reference_sol_fusions": false,
+  "pika_sigmas": [
+    1.0,
+    0.972973,
+    0.923077,
+    0.8,
+    0.571429,
+    0.333333,
+    0.0
+  ],
+  "pika_sampler": "lcm",
+  "base_denoising_forwards": 6,
+  "model_precision": "INT8 convrot base + BF16 Pika LoRA",
+  "width": 1344,
+  "height": 768,
+  "fps": 24,
+  "seed": 0,
+  "sampling_opening_anchor": "off",
+  "save_ids": {
+    "0": [],
+    "1": [],
+    "2": [],
+    "3": []
+  },
+  "backend": "pika",
+  "segment_raw_frames": [
+    124,
+    141,
+    141,
+    141
+  ],
+  "segment_retained_frames": [
+    124,
+    119,
+    119,
+    118
+  ],
+  "prompt_assembly": "full-motion-delivered-tail-v1",
+  "planning_revision": "state-grounding-evidence-v1-20261117",
+  "planner_api_protocol": "interactions"
+}
