@@ -1,15 +1,32 @@
-# VisMem
+# VisMem: Visual Memory Harness for Long Video Consistency
 
-**Visual Memory Harness for Long Video Consistency**  
-Chengsong Qu, Gezhi Zhu, Xuemei Zhou, Teng Long, and Vincent Tao Hu · [Project page and paper](https://vibe-hust.github.io/vismem_page/)
+[Chengsong Qu](https://openreview.net/profile?id=~Chengsong_Qu1)<sup>1</sup> · [Gezhi Zhu](https://github.com/TetuDegit)<sup>1</sup> · [Xuemei Zhou](https://www.cwi.nl/en/people/xuemei-zhou/)<sup>2</sup> · [Teng Long](https://tenglon.github.io/)<sup>3</sup> · [Vincent Tao Hu](https://taohu.me/)<sup>1</sup>
 
-A stagehand moves a ladder and the camera turns into a side wing. When the camera turns back, the generator needs the ladder's **observed position after the move**. The last frame shows only the wing. An older image can recover the ladder's appearance while also reintroducing its old position.
+<sup>1</sup> School of Software Engineering, Huazhong University of Science and Technology<br>
+<sup>2</sup> Centrum voor Wiskunde en Informatica (CWI) · <sup>3</sup> University of Trento
 
-VisMem addresses this problem between generation segments. It archives frames from the video it actually generated. A multimodal planner can search the archive, inspect an original, crop a detail, or compare a candidate with recorded state changes. It commits a plan that specifies which attributes each image should supply and which to exclude. A frozen Pika H3 Flex renderer receives the prompt, the preceding endpoint and the selected images. The planner maintains its own state and timeline across turns. No model training is required.
+**[Paper (PDF)](https://vibe-hust.github.io/vismem_page/assets/paper/VisMem.pdf) · [Project page](https://vibe-hust.github.io/vismem_page/) · [Video comparisons](https://vibe-hust.github.io/vismem_page/#comparisons)**
 
-## Try the memory loop on a CPU
+VisMem helps a video generator remember what happened while the camera was looking elsewhere. It pairs a frozen multimodal planner with a frozen video generator. Before each continuation, the planner can look back at frames the generator actually produced, select a useful detail, and specify how that detail should appear in the next shot.
 
-In an active Python 3.10+ environment, install VisMem and run the offline example. It uses Pillow to create its own sample frames and needs no model weights or API key.
+## How VisMem works
+
+![VisMem continuation loop. The endpoint and recent motion go directly to the video generator. The planner reads state and timeline documents, searches archived frames, and sends a prompt and selected visual references to the generator.](docs/figures/continuation-loop.png)
+
+After each segment, VisMem samples 24 frames and records observations in `STATE.md` and `TIMELINE.md`. When the next action calls for an object that has left the frame, the planner can search the archive, inspect the original pixels and crop the relevant region. The generator receives the previous endpoint, recent motion, a new prompt and up to eight additional images. After a context reset, the planner can reopen its records and retrieve the original images again.
+
+**A market-stall revisit.** A vendor weighs leafy greens and turns away to collect a bag. When the camera returns, two images supply different pieces of evidence:
+
+| Previous endpoint | Retrieved detail | Generated return at 24 s |
+| --- | --- | --- |
+| ![Vendor holding the bag at the end of the preceding clip](docs/figures/market-endpoint.webp) | ![Crop of the scale, metal pan and leafy greens](docs/figures/market-crop.webp) | ![The bag beside the scale with the greens still in the pan](docs/figures/market-vismem-return.webp) |
+| Continue the vendor’s current pose. | Recover the scale and greens from the frame at 5.125 s. | The greens are still in the pan. |
+
+[Watch the video and step through the planner’s search, crop and selection.](https://vibe-hust.github.io/vismem_page/#method)
+
+## Quick start
+
+**Try the memory loop on a CPU.** In an active Python 3.10+ environment, run:
 
 ```bash
 git clone https://github.com/vibe-hust/vismem_code.git
@@ -19,24 +36,15 @@ python -m vismem check --scene examples/stage.json
 python -m vismem demo --output runs/demo
 ```
 
-`check` builds the opening graph and three continuation graphs. The default configuration prints seeds 0–3 and retained frame counts 124, 119, 119 and 118.
+`check` builds the four generation graphs for the included stage scene. `demo` is a separate offline example. A scripted planner searches for a red marker seen before an opaque screen covered the table. It uses the same archive, tool calls and reference binding as a live run. It needs only Pillow, which the install command includes.
 
-`demo` creates two sets of synthetic observations. A scripted planner retrieves the red marker seen before a gray screen covered it. The demo exercises the same session, tool dispatch, Interactions serializer, archive and H3 reference binder used in generation. Open these files to follow that decision:
+Open `runs/demo/demo.json` to follow the tool calls. Then compare the two images listed in `runs/demo/segments/02/inputs.json` with their roles in `prompt.txt` in the same directory. The demo ends with a bound generation graph. To render a video, follow the steps below.
 
-| File under `runs/demo/` | What to inspect |
-| --- | --- |
-| `demo.json` | Tool order, chained interaction IDs and the two images bound for the reveal |
-| `planner/STATE.md`, `planner/TIMELINE.md` | Working state and timestamped evidence accumulated during the replay |
-| `archive/frame-index.json` | Frame IDs, timestamps, captions, paths and pixel hashes |
-| `segments/02/prompt.txt`, `segments/02/inputs.json` | Final generator prompt and the ordered endpoint and marker crop |
+## Generate a 20-second video
 
-The demo stops at graph construction. Use a fresh output path for each example.
+The included [stage scene](examples/stage.json) follows a stagehand moving a ladder before the camera turns into the wing and back. Generation uses Pika H3 Flex and a multimodal planning service. The paper experiments ran on Linux with one generator per GPU, PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. The generation runner uses POSIX file locks and Unix signals.
 
-## Generate the stage scene
-
-The paper experiments ran on Linux with one generator per GPU, PyTorch 2.10.0+cu130, torchvision 0.25.0+cu130 and PyAV 19.0.2. For generation, use CUDA-enabled PyTorch and torchvision compatible with your NVIDIA driver, a PyAV build with H.264 and AAC encoding, and enough GPU and host memory for H3. The generation runner uses POSIX file locking to protect each output directory and a Unix signal to pause between steps.
-
-**1. Install the renderer and its motion-context nodes.** From the activated environment at the repository root:
+**1. Set up the renderer.** Use CUDA-enabled PyTorch and torchvision compatible with your NVIDIA driver, enough GPU and host memory for H3, and a PyAV build with H.264 and AAC encoding. Run these commands from the repository root in your active environment:
 
 ```bash
 export VISMEM_ASSETS="$PWD/assets"
@@ -49,14 +57,14 @@ python -m pip install -r "$VISMEM_ASSETS/ComfyUI/requirements.txt"
 python -m pip install -e '.[generation]'
 ```
 
-**2. Download and verify the weights.** Seven files occupy about 71.2 GiB. Allow additional room for the Hugging Face cache, intermediate audio/video latents and output. The downloader verifies SHA-256 before installing each file. The manifest lists source revisions, filenames, sizes and hashes for the H3 base models, Qwen visual text encoder, video/audio VAEs and the two Pika adapters. See [weight manifest](vismem/configs/weights.json), [MiniMax H3 assets](https://huggingface.co/Comfy-Org/MiniMax-H3) and [Pika H3 Flex](https://huggingface.co/Pika-Labs/Pika-H3-Flex).
+**2. Install the weights.** The seven files occupy about 71.2 GiB. Allow additional space for the download cache, intermediate latents and videos. The [weight manifest](vismem/configs/weights.json) pins the source revisions and SHA-256 hashes for the [H3 models](https://huggingface.co/Comfy-Org/MiniMax-H3) and [Pika adapters](https://huggingface.co/Pika-Labs/Pika-H3-Flex).
 
 ```bash
 python -m vismem weights --assets "$VISMEM_ASSETS"
 python -m vismem check --scene examples/stage.json --assets "$VISMEM_ASSETS"
 ```
 
-**3. Configure the planner and run.** The default uses Gemini 3.8 Flash through the Gemini Interactions API. Export a key for an account with access to that model and API. Original observation pixels and tool-selected images are sent to the service. A live run incurs the provider's usual charges.
+**3. Run Full VisMem.** The default planner uses Gemini 3.8 Flash through the Interactions API. Use an account with access to that model. Live planning sends observation images to the provider and incurs its usual charges. Use a fresh output directory.
 
 ```bash
 read -rsp 'Gemini API key: ' GEMINI_API_KEY
@@ -65,37 +73,42 @@ python -m vismem generate --scene examples/stage.json --assets "$VISMEM_ASSETS" 
   --policy full --output runs/stage-full
 ```
 
-The output is `runs/stage-full/video.mp4`. Check `status.json` for completion and `video-result.json` for decoded frame count and duration. Each `segments/NN/` directory contains the segment MP4, retained endpoint, prompt, graph, ordered image-input hashes and the measured denoising-forward count. The `planner/` directory records the planning session, and `bound-plans/` records what was actually passed to the renderer. These run directories contain original pixels and provider records. Keep them private when using your own inputs.
-
-The renderer uses MotionContext to carry 22 video frames and 18 audio context frames into continuations. The export removes the inherited video prefix. The four raw lengths are 124/141/141/141 frames. The final video has 480 frames at 24 fps, 1344 × 768, with stereo audio. The graph uses six denoising forwards per segment, LCM sampling, and seeds 0/1/2/3. See [generator configuration](vismem/configs/generator.json).
-
-## Change the scene or memory policy
-
-Copy [the stage scene](examples/stage.json) and edit its four segment entries. The opening uses a complete H3 `original_prompt`. Each subsequent `action` describes the current beat. `soundscape` and `music` are handed through to the generator. The planner sees the global task, the current action and observations of the previous action. Optional `state_goal_labels` supply neutral goal headings for state tracking when testing a hidden state. Keep the expected answer out of the return instruction.
-
-The paper settings sample 24 observations per retained segment, including both endpoints. Full uses a managed 131,072-token window, reserves 36,864 tokens and caps replies at 32,768. At a handover it reopens its state and timeline and can retrieve earlier images by archive ID. The four policy configurations are in [memory.json](vismem/configs/memory.json).
-
-| `--policy` | Intervention |
+| Output under `runs/stage-full/` | What it contains |
 | --- | --- |
-| `full` | Persistent state, timeline and on-demand visual retrieval. The planner selects up to eight extra history images. |
-| `summary` | Carries a text summary across windows. The planner can use pixels still in its active window. |
-| `no_inspect` | Preserves new observations, documents and caption search. Disables the pixel-returning inspection, crop and comparison tools. |
-| `uniform_matched` | Matches Full's number and order of extra whole-image and crop slots for each segment. Samples its own history uniformly in time and uses its own preceding endpoint. |
+| `video.mp4`, `video-result.json` | Final 1344 × 768 video with stereo audio and its decoded frame count |
+| `segments/NN/` | Segment video, retained endpoint, prompt, ordered input hashes, graph and measured denoising forwards |
+| `planner/`, `archive/` | Working documents, planning calls, timestamped frame index and images |
+| `bound-plans/`, `status.json` | Plans and images sent to the renderer, and run completion status |
 
-Run Full first for the matched control. Its graph, binding record, ordered image hashes and source scene identify the reference budget. Keep both run directories in their original locations.
+The default [generator configuration](vismem/configs/generator.json) uses four seeds (0–3), six denoising forwards per segment and 24 fps. Each continuation inherits a 22-frame video prefix and 18 audio context frames. Trimming the overlap leaves 124, 119, 119 and 118 video frames, for 480 frames in total.
+
+## Run the paper configurations
+
+To write a new scene, copy [stage.json](examples/stage.json). Supply a complete `original_prompt` for the opening, then an `action`, `soundscape` and `music` for each segment. For a revisit test, describe the camera return and leave the state to be recovered from observations. The planner receives each action when it is due.
+
+The [memory configurations](vismem/configs/memory.json) use a 131,072-token managed window with 36,864 reserved tokens and a 32,768-token reply cap.
+
+| `--policy` | What changes |
+| --- | --- |
+| `full` | The planner keeps state and timeline documents, can inspect the archive and selects its own references. |
+| `summary` | A text summary carries memory across windows. The planner can still use images in its active window. |
+| `no_inspect` | New observations, documents and caption search remain available. Pixel-returning inspection, crop and comparison tools are disabled. |
+| `uniform_matched` | Each segment matches Full’s number and order of whole-image and crop slots. Uniform takes its endpoint and evenly spaced references from its own video. |
+
+For the matched comparison, complete Full first using the same scene and generator settings. Leave its run directory in place so the reference bindings can be verified.
 
 ```bash
 python -m vismem generate --scene examples/stage.json --assets "$VISMEM_ASSETS" \
   --policy uniform_matched --full-run runs/stage-full --output runs/stage-uniform
 ```
 
-For the planner comparisons, `--provider qwen` uses the Qwen3.8-Flash Responses endpoint and needs `DASHSCOPE_API_KEY` and your HTTPS `VISMEM_QWEN_BASE_URL` including the compatible-mode API prefix. This adapter sends inline PNGs and enforces its request-size limit. `--provider deepseek` uses the DeepSeek Responses and Files APIs and needs `DEEPSEEK_API_KEY` with access to the paper's Flash deployment. Both comparisons use `--policy full`. Model access, provider-side retention and service availability depend on your account.
+The planner comparison also uses `--policy full`. Select `--provider qwen` for Qwen3.8-Flash and supply `DASHSCOPE_API_KEY` and your HTTPS `VISMEM_QWEN_BASE_URL` including its compatible-mode API prefix. This adapter sends inline PNGs within the endpoint’s request-size limit. Select `--provider deepseek` for the DeepSeek Flash deployment and supply `DEEPSEEK_API_KEY` with Responses and Files API access.
 
-## Score a before/return frame pair
+## Evaluate a revisit
 
-In the 20-second experiment, reviewers chose frames from each finished video and judged whether the target returned and whether its observed state was preserved. A whole-frame similarity score can remain high when a small object moves or changes state. The included scorer computes the two automatic pair metrics from supplied zero-based presentation-frame indices. It decodes the original frames with FFmpeg, computes cosine similarity of projected LAION CLIP ViT-H/14 embeddings and runs AlexNet LPIPS v0.1 on full-resolution RGB.
+In the paper, reviewers marked a before/return pair on each finished video and judged whether the target reappeared with the state that video had established. The included scorer measures whole-frame similarity on those marked frames using CLIP-I (LAION-2B ViT-H/14) and LPIPS (AlexNet v0.1, full-resolution RGB). See the [results and per-method comparisons](https://vibe-hust.github.io/vismem_page/#results).
 
-With `ffmpeg` on PATH, local Transformers-format LAION-2B ViT-H/14 weights and processor files, and the AlexNet weights available to torchvision, run the following. Replace the illustrative indices with the pair you marked on your video.
+Install FFmpeg on your path and supply local Transformers-format CLIP weights and processor files, with AlexNet weights available to torchvision. Replace the illustrative indices below with your own zero-based presentation-frame indices.
 
 ```bash
 python -m pip install -e '.[evaluation]'
@@ -103,4 +116,15 @@ python scripts/score_pair.py --video runs/stage-full/video.mp4 \
   --before 216 --return-frame 430 --clip-dir /path/to/local/clip-vit-h-14 --device cpu
 ```
 
-The repository ships one authored scene. The project page gives the paper's aggregate comparisons and video examples. For local regression checks, run `python -m unittest discover -s tests -v`.
+To run the local regression tests, use `python -m unittest discover -s tests -v`.
+
+## Citation
+
+```bibtex
+@misc{qu2026vismem,
+  title  = {VisMem: Visual Memory Harness for Long Video Consistency},
+  author = {Chengsong Qu and Gezhi Zhu and Xuemei Zhou and Teng Long and Vincent Tao Hu},
+  year   = {2026},
+  url    = {https://vibe-hust.github.io/vismem_page/}
+}
+```
